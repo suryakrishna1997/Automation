@@ -1,0 +1,41 @@
+@echo off
+cd /d "%~dp0"
+
+echo.
+echo Welcome to Log Fetcher
+echo.
+set /p D=Please Enter Defect Number or Name:  
+if "%D%"=="" (echo No name entered. & pause & exit)
+
+mkdir "%D%"
+for %%F in (Bugreport Video Logcat HS_Logs Maker_Logs MCU) do mkdir "%D%\%%F"
+
+adb devices 
+echo Device Connected!
+
+echo [1/4] Bugreport... 
+adb bugreport "%D%"
+
+echo [2/4] Logcat... 
+adb logcat -d all > "%D%\Logcat\logcat.txt"
+
+echo [3/4] Broadcast Logs...
+adb shell am broadcast -a com.honda.auto.action.EXPORT_LOGS --user 0
+
+echo waiting for the logs to generate...
+timeout /t 5 >nul
+
+echo [4/4] Logs Pulling...
+adb pull /sdcard/ICB_Log "%D%"
+
+move "%D%\bugreport*zip" "%D%\Bugreport\" > nul
+for /d %%F in ("%D%\ICB_Log\hw_err*")do move "%%F" "%D%\HS_Logs\" 2>&1
+for /d %%F in ( "%D%\ICB_Log\sw_err*") do move "%%F" "%D%\HS_Logs\" 2>&1
+for /d %%F in ("%D%\ICB_Log\makerLog_*") do move "%%F" "%D%\Maker_Logs\" 2>&1 
+
+rd /s /q "%D%\ICB_Log"
+
+echo Done! Logs saved in: %D%
+pause
+
+
